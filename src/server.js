@@ -36,7 +36,6 @@ function sendJson(res, status, data) {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
     'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
   });
   res.end(body);
 }
@@ -177,16 +176,25 @@ export function createStudioServer({ dataDir, host, port, concurrency = 1 } = {}
   const server = http.createServer(async (req, res) => {
     const started = Date.now();
     try {
-      const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
+      // Trust the listener, never a caller-supplied hostname. CLI/MCP omit Origin.
+      const { localAddress, localPort } = req.socket;
+      const hosts = [actualHost, localAddress];
+      if (localAddress === '127.0.0.1' || localAddress === '::1') hosts.push('localhost');
+      const authority = req.headers.host?.toLowerCase();
+      const validHost = hosts.some(host => {
+        const name = host.includes(':') ? `[${host}]` : host.toLowerCase();
+        return authority === (localPort === 80 ? name : `${name}:${localPort}`);
+      });
+      const origin = req.headers.origin;
+      if (!validHost || (origin !== undefined && origin !== `http://${authority}`)) {
+        return sendJson(res, 403, { error: 'Forbidden Host or Origin' });
+      }
+      const url = new URL(req.url || '/', `http://${authority}`);
       const pathname = decodeURIComponent(url.pathname);
       const q = Object.fromEntries(url.searchParams.entries());
 
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET,POST,PUT,OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type,X-File-Name',
-        });
+        res.writeHead(204);
         res.end();
         return;
       }

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { once } from 'node:events';
+import { request } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createTemplateScene, getTemplateSummaries } from '../src/core/templates.js';
@@ -177,6 +179,35 @@ test('ProjectStore version history and approval state machine', async () => {
     assert.equal(compact.reviewStatus, 'draft');
     assert.ok(typeof compact.nextStep === 'string');
   } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('HTTP server checks Host and Origin before routing without enabling CORS', async () => {
+  const dir = tmpDir('studio-http-');
+  const app = createStudioServer({ dataDir: dir, host: '127.0.0.1', port: 0 });
+  const { url, port } = await app.start();
+  try {
+    // Use node:http so the client sends the exact Host under test.
+    async function check(method, headers, status) {
+      const req = request(url + '/api/health', { method, headers });
+      req.end();
+      const [res] = await once(req, 'response');
+      res.resume();
+      assert.equal(res.statusCode, status);
+      assert.equal(res.headers['access-control-allow-origin'], undefined);
+    }
+    await check('GET', {}, 200);
+    await check('GET', { Origin: url }, 200);
+    await check('GET', { Host: `localhost:${port}`, Origin: `http://localhost:${port}` }, 200);
+    await check('OPTIONS', { Origin: url }, 204);
+    await check('GET', { Host: `outside.invalid:${port}` }, 403);
+    await check('GET', { Host: '127.0.0.1:1' }, 403);
+    await check('GET', { Origin: 'null' }, 403);
+    await check('POST', { Origin: `http://localhost:${port}` }, 403);
+    await check('OPTIONS', { Origin: 'https://outside.invalid' }, 403);
+  } finally {
+    await app.shutdown();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
