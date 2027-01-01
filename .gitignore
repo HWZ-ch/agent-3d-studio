@@ -1,0 +1,12 @@
+node_modules/
+runtime/
+data/
+.trae/
+mcp.config.json
+agent-3d.config.json
+*.log
+*.local
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

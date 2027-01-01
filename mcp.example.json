@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "agent-3d-studio": {
+      "command": "node",
+      "args": ["<absolute-path-to-agent-3d-studio>/src/mcp-server.js"],
+      "env": {
+        "AGENT_STUDIO_HOME": "<absolute-path-to-agent-3d-studio>"
+      }
+    }
+  }
+}

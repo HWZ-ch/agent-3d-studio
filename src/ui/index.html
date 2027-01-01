@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent 3D Studio · 建模与动画预览台</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+          <path d="M12 2.8 21 7.6v8.8L12 21.2 3 16.4V7.6L12 2.8Z"/><path d="M3 7.6 12 12.4l9-4.8M12 12.4v8.8"/>
+        </svg>
+      </span>
+      <div>
+        <div class="brand-title">Agent 3D Studio</div>
+        <div class="brand-sub">AI 建模 · 预览确认 · 3D 动画渲染</div>
+      </div>
+    </div>
+    <div class="top-status">
+      <span id="runtime-pill" class="pill neutral">检查运行环境…</span>
+      <span id="queue-pill" class="pill neutral">队列空闲</span>
+    </div>
+    <nav class="top-actions" aria-label="全局操作">
+      <button id="btn-guide" class="btn ghost" type="button">使用指南</button>
+      <button id="btn-mcp" class="btn ghost" type="button">MCP / 技能</button>
+      <button id="btn-new-top" class="btn primary" type="button">新建场景</button>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <aside class="panel sidebar" aria-label="场景与模型库">
+      <section class="side-section">
+        <div class="section-head">
+          <h2>场景</h2>
+          <span id="scene-count" class="mono muted small"></span>
+        </div>
+        <div id="scene-list" class="scene-list"></div>
+      </section>
+
+      <section class="side-section">
+        <div class="section-head"><h2>从模板开始</h2></div>
+        <div id="template-list" class="template-list"></div>
+      </section>
+
+      <section class="side-section">
+        <div class="section-head"><h2>导入模型</h2></div>
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="上传 3D 模型">
+          <strong>拖入或点击选择模型</strong>
+          <span>GLB · GLTF · OBJ · STL · FBX</span>
+        </div>
+        <input id="file-input" type="file" accept=".glb,.gltf,.obj,.stl,.ply,.fbx" hidden>
+        <label class="field-inline">归一化最大尺寸
+          <input id="import-fit-size" type="number" value="2" min="0.1" step="0.5">
+        </label>
+        <p class="hint">导入到当前正在查看的场景并放在地面上。含外部贴图/目录的模型建议让 Agent 用路径导入。</p>
+        <div id="upload-status" class="upload-status" aria-live="polite"></div>
+      </section>
+    </aside>
+
+    <section class="stage-column" aria-label="预览与任务">
+      <div class="stage-panel">
+        <div class="stage-toolbar">
+          <div class="tabs" role="tablist" aria-label="预览类型">
+            <button class="tab active" data-tab="preview" role="tab" aria-selected="true" type="button">预览图</button>
+            <button class="tab" data-tab="video" role="tab" aria-selected="false" type="button">成片 MP4</button>
+            <button class="tab" data-tab="files" role="tab" aria-selected="false" type="button">导出文件</button>
+          </div>
+          <div id="frame-pills" class="frame-pills"></div>
+          <div id="stage-meta" class="mono muted small"></div>
+        </div>
+
+        <div class="viewport-wrap">
+          <div id="viewport-empty" class="viewport-empty">
+            <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+              <path d="M32 8 54 20v24L32 56 10 44V20L32 8Z"/><path d="M10 20l22 12 22-12M32 32v24"/>
+            </svg>
+            <h3 id="empty-title">还没有预览图</h3>
+            <p id="empty-desc">让 TRAE 里的 Agent 使用「3D 建模」技能创建模型，或直接点击右侧「渲染预览图」。</p>
+            <button id="btn-empty-preview" class="btn primary" type="button">立即渲染预览图</button>
+          </div>
+          <img id="preview-image" alt="3D 场景渲染预览" hidden>
+          <video id="preview-video" controls loop playsinline preload="metadata" hidden></video>
+          <div id="files-view" class="files-view" hidden></div>
+        </div>
+
+        <div class="review-bar">
+          <div class="review-status-row">
+            <span id="review-badge" class="badge neutral">草稿</span>
+            <span id="review-detail" class="muted small"></span>
+            <span class="spacer"></span>
+            <button id="btn-set-active" class="btn text small-btn" type="button" hidden>设为 Agent 当前场景</button>
+          </div>
+          <div id="review-note-banner" class="note-banner" hidden></div>
+          <div class="review-controls">
+            <input id="feedback-input" type="text" placeholder="输入修改意见，例如：机身矮一点、镜头拉远 20%…" aria-label="修改意见">
+            <button id="btn-request-changes" class="btn secondary" type="button">退回修改</button>
+            <button id="btn-approve" class="btn primary" type="button">确认当前预览</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="jobs-panel">
+        <div class="section-head">
+          <h2>渲染与导出任务</h2>
+          <button id="btn-refresh-jobs" class="btn text" type="button">刷新</button>
+        </div>
+        <div id="jobs-list" class="jobs-list"></div>
+      </section>
+    </section>
+
+    <aside class="panel inspector" aria-label="渲染与物体属性">
+      <section class="insp-section">
+        <div class="section-head"><h2>渲染设置</h2><span id="render-engine-tag" class="mono muted small"></span></div>
+        <div class="form-grid">
+          <label>引擎
+            <select id="opt-engine">
+              <option value="cycles">Cycles（推荐）</option>
+              <option value="eevee">EEVEE（可选）</option>
+            </select>
+          </label>
+          <label>视频清晰度
+            <select id="opt-preset">
+              <option value="640x360">640×360 快速</option>
+              <option value="960x540" selected>960×540 标准</option>
+              <option value="1280x720">1280×720 高清</option>
+            </select>
+          </label>
+          <label>预览采样 <input id="opt-preview-samples" type="number" value="12" min="1" max="128"></label>
+          <label>视频采样 <input id="opt-video-samples" type="number" value="24" min="1" max="512"></label>
+          <label>场景帧率 FPS <input id="opt-fps" type="number" value="24" min="1" max="120"></label>
+          <label>场景时长 (秒) <input id="opt-duration" type="number" value="4" min="0.25" max="60" step="0.25"></label>
+        </div>
+        <div class="timing-row">
+          <span id="frame-count-hint" class="hint">共 96 帧</span>
+          <button id="btn-apply-timing" class="btn text small-btn" type="button">保存帧率/时长为新版本</button>
+        </div>
+        <div class="stack-actions">
+          <button id="btn-render-preview" class="btn secondary wide" type="button">渲染预览图（关键帧）</button>
+          <button id="btn-render-video" class="btn primary wide" type="button">渲染正式 MP4</button>
+          <button id="btn-render-video-force" class="btn text wide" type="button">跳过确认直接渲染（全自动）</button>
+        </div>
+        <p id="video-hint" class="hint"></p>
+      </section>
+
+      <section class="insp-section">
+        <div class="section-head"><h2>导出模型</h2></div>
+        <div class="export-grid">
+          <button class="btn secondary" data-export="glb" type="button">GLB</button>
+          <button class="btn secondary" data-export="obj" type="button">OBJ</button>
+          <button class="btn secondary" data-export="stl" type="button">STL</button>
+          <button class="btn secondary" data-export="blend" type="button">BLEND</button>
+        </div>
+        <p class="hint">GLB/OBJ/STL 只导出模型本体（不含摄影棚地面与布尔切割辅助体）。</p>
+      </section>
+
+      <section class="insp-section objects-section">
+        <div class="section-head"><h2>场景物体</h2><span id="object-count" class="mono muted small"></span></div>
+        <input id="object-filter" class="filter-input" type="search" placeholder="搜索名称、id 或类型…" aria-label="筛选场景物体">
+        <div id="object-list" class="object-list"></div>
+        <div id="object-detail" class="object-detail" hidden></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span class="footer-info" id="footer-info">本地运行 · 数据保存在项目 data/ 目录</span>
+    <span style="display:inline-flex;align-items:stretch;border:1px solid rgba(23,23,23,0.12);background:#ffffff;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;border-radius:0;overflow:hidden;">
+      <span style="display:flex;align-items:center;padding:0 4px;border-right:1px solid rgba(23,23,23,0.12);">
+        <img src="hwz-icon.png" width="21" height="27" alt="" style="display:block;">
+      </span>
+      <span style="background:#3B82F6;color:#ffffff;padding:4px 8px;display:flex;align-items:center;font-weight:500;font-size:13px;line-height:20px;letter-spacing:0;white-space:nowrap;">by&nbsp;HWZ</span>
+    </span>
+  </footer>
+
+  <dialog id="new-dialog" class="modal small-modal">
+    <form id="new-form" method="dialog">
+      <div class="modal-head"><h2>新建 3D 场景</h2><button class="btn ghost icon-btn" value="cancel" aria-label="关闭" type="submit">×</button></div>
+      <label class="stack-label">场景名称
+        <input id="new-name" name="name" required maxlength="80" placeholder="例如：香水瓶产品展示">
+      </label>
+      <label class="stack-label">初始模板
+        <select id="new-template" name="template">
+          <option value="product_studio">产品展示示例（含示例机身与环绕动画）</option>
+          <option value="blank_studio">空白摄影棚（从零建模或导入模型）</option>
+          <option value="exploded_demo">分层爆炸拆解示例（含展开与合拢动画）</option>
+        </select>
+      </label>
+      <p class="hint">创建后会自动设为 Agent 当前操作的场景，后续 TRAE 对话可直接驱动它。</p>
+      <div class="modal-actions">
+        <button class="btn secondary" value="cancel" type="submit">取消</button>
+        <button id="btn-confirm-new" class="btn primary" value="default" type="submit">创建</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="info-dialog" class="modal">
+    <div class="modal-head">
+      <h2 id="info-title">使用指南</h2>
+      <button id="btn-close-info" class="btn ghost icon-btn" aria-label="关闭" type="button">×</button>
+    </div>
+    <div id="info-dialog-content" class="modal-body"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

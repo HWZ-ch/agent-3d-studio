@@ -1,0 +1,49 @@
+{
+  "name": "agent-3d-studio",
+  "version": "0.1.0",
+  "description": "Agent-first local 3D modeling, animation rendering and preview-approval studio powered by Blender, with a universal Agent Skill.",
+  "license": "MIT",
+  "author": "HWZ-ch (https://github.com/HWZ-ch)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HWZ-ch/agent-3d-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HWZ-ch/agent-3d-studio/issues"
+  },
+  "homepage": "https://github.com/HWZ-ch/agent-3d-studio#readme",
+  "keywords": [
+    "3d",
+    "blender",
+    "mcp",
+    "agent-skill",
+    "modeling",
+    "animation",
+    "rendering",
+    "ffmpeg"
+  ],
+  "type": "module",
+  "private": false,
+  "bin": {
+    "agent-3d-studio": "src/cli.js"
+  },
+  "scripts": {
+    "setup": "node scripts/setup-runtime.mjs",
+    "start": "node src/server.js",
+    "mcp": "node src/mcp-server.js",
+    "mcp:config": "node scripts/mcp-config.mjs",
+    "cli": "node src/cli.js",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node scripts/smoke-test.mjs",
+    "sync:skill": "node scripts/sync-skill.mjs",
+    "install:skill": "node skills/agent-3d-studio/scripts/install.mjs",
+    "install-skill": "node scripts/install-skill.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^3.25.76"
+  }
+}
